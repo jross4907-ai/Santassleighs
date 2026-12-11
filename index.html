@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Santa's Sleigh Catch</title>
+  <style>
+    :root {
+      --bg: #09111e; --card: #111c30; --card-border: #223454; --text: #f8fafc; --muted: #94a3b8;
+      --gold: #fbbf24; --green: #22c55e; --red: #ef4444; --blue: #38bdf8; --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { overscroll-behavior: none; }
+    body {
+      margin: 0; padding: 14px; min-height: 100vh; min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #172744 0%, var(--bg) 72%); background-attachment: fixed;
+      color: var(--text); display: flex; flex-direction: column; align-items: center; overflow-x: hidden;
+      user-select: none; -webkit-user-select: none;
+    }
+    .app-shell { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { font-size: 1.7rem; line-height: 1; }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); }
+    .brand p { margin: 2px 0 0; font-size: 0.74rem; color: var(--muted); }
+    .icon-btn {
+      min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--card-border);
+      background: var(--card); color: var(--text); font-size: 1.15rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn:active, .btn:active { transform: scale(0.97); }
+    .hidden { display: none !important; }
+    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 14px; box-shadow: 0 12px 26px rgba(0,0,0,0.35); }
+
+    .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: #0d1626; border: 1px solid #263859; border-radius: 12px; padding: 8px 6px; text-align: center; }
+    .stat .label { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .stat .value { font-size: 1.35rem; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .stat.low .value { color: #fca5a5; }
+    .stat.good .value { color: #4ade80; }
+    .progress { height: 8px; border-radius: 99px; background: #0d1626; border: 1px solid #263859; overflow: hidden; }
+    .progress > div { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.15s; }
+
+    .game-wrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--card-border); box-shadow: 0 12px 26px rgba(0,0,0,0.35); }
+    canvas { display: block; width: 100%; touch-action: none; background: linear-gradient(180deg, #0b1530 0%, #13244a 70%, #1c335f 100%); cursor: pointer; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 20px; text-align: center; background: rgba(6, 11, 20, 0.78);
+      -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+    }
+    .overlay h2 { margin: 0; font-size: 1.35rem; color: var(--gold); letter-spacing: 0.03em; }
+    .overlay p { margin: 0; font-size: 0.9rem; color: #cbd5e1; line-height: 1.45; max-width: 320px; }
+    .legend { display: grid; grid-template-columns: auto auto; gap: 4px 14px; font-size: 0.88rem; color: #e2e8f0; text-align: left; }
+    .legend b { color: var(--gold); }
+
+    .btn {
+      min-height: 46px; border-radius: 12px; border: none; font-size: 0.95rem; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; font-family: inherit;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; }
+    .btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
+    .btn-danger { background: #3b0d12; color: #fecaca; border: 1px solid #7f1d1d; }
+    .btn-small { min-height: 38px; padding: 6px 12px; font-size: 0.82rem; }
+    .wide { width: 100%; }
+
+    .victory-card { border: 2px solid var(--green); background: linear-gradient(180deg, rgba(22,163,74,0.24), rgba(17,28,48,0.96)); text-align: center; }
+    .victory-card h2 { margin: 0 0 6px; color: #4ade80; font-size: 1.24rem; letter-spacing: 0.04em; }
+    .secret-box {
+      margin: 12px 0; padding: 14px; border-radius: 12px; background: #060b14; border: 1px solid var(--green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.45rem; font-weight: 800; letter-spacing: 0.1em; color: #fef08a; word-break: break-all;
+      user-select: text; -webkit-user-select: text;
+    }
+    .tip { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 0; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.85); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-panel {
+      width: 100%; max-width: 460px; max-height: 90vh; max-height: 90dvh; overflow-y: auto;
+      background: #0f172a; border: 1px solid #334155; border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; gap: 14px; user-select: text; -webkit-user-select: text;
+    }
+    .modal-panel h2 { margin: 0; font-size: 1.12rem; }
+    .modal-panel h3 { margin: 4px 0 0; font-size: 0.86rem; color: var(--gold); text-transform: uppercase; letter-spacing: 0.06em; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .field input, .field select {
+      width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid #334155; background: #08101c;
+      color: var(--text); padding: 10px 12px; font-size: 16px; font-family: inherit;
+    }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .url-box {
+      width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid #334155; background: #060b14;
+      color: #38bdf8; padding: 10px; font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; word-break: break-all; resize: none;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .error-text { color: #f87171; font-size: 0.82rem; margin: 0; }
+    .hint-text { color: var(--muted); font-size: 0.78rem; margin: 0; line-height: 1.45; }
+    .ok-text { color: #4ade80; font-size: 0.82rem; margin: 0; font-weight: 700; }
+    hr.sep { border: none; border-top: 1px solid #1e293b; margin: 2px 0; width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <span class="brand-icon">🛷</span>
+        <div>
+          <h1>Santa's Sleigh Catch</h1>
+          <p id="tagline">Catch presents to unlock the secret word</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" aria-label="Organizer settings" title="Organizer settings">⚙️</button>
+    </header>
+
+    <section class="card victory-card hidden" id="victoryCard">
+      <h2>🎅 YOU SAVED CHRISTMAS!</h2>
+      <p style="margin: 0; font-size: 0.88rem; color: #dcfce7;">Santa's sleigh is full! Type this secret word into Goosechase:</p>
+      <div class="secret-box" id="secretOutput"></div>
+      <button class="btn btn-gold wide" id="copySecretBtn">📋 Copy Secret Word</button>
+    </section>
+
+    <div class="hud">
+      <div class="stat" id="scoreStat"><div class="label">Score</div><div class="value" id="scoreVal">0</div></div>
+      <div class="stat"><div class="label">Goal</div><div class="value" id="goalVal">25</div></div>
+      <div class="stat" id="timeStat"><div class="label">Time</div><div class="value" id="timeVal">30</div></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+
+    <div class="game-wrap" id="gameWrap">
+      <canvas id="game"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">Ready, Santa?</h2>
+        <p id="ovText"></p>
+        <div class="legend" id="legend">
+          <span>🎁 Present</span><b>+1</b>
+          <span>⭐ Gold star</span><b>+3</b>
+          <span>🪨 Lump of coal</span><b style="color:#fca5a5">−2</b>
+        </div>
+        <button class="btn btn-gold" id="startBtn">▶ Start</button>
+      </div>
+    </div>
+    <p class="tip">Drag your finger (or use ← → keys) to steer the sleigh.</p>
+  </div>
+
+  <!-- PIN modal -->
+  <div class="modal-backdrop hidden" id="pinModal">
+    <div class="modal-panel">
+      <h2>🔒 Organizer Access Only</h2>
+      <p class="hint-text">Enter the Organizer PIN to change the secret word, goal, or timer, or to make a Goosechase link.</p>
+      <div class="field">
+        <label for="pinInput">Organizer PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+      </div>
+      <p class="error-text hidden" id="pinError">Incorrect PIN. Try again.</p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="closePinBtn">Cancel</button>
+        <button class="btn btn-gold" id="submitPinBtn">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Setup modal -->
+  <div class="modal-backdrop hidden" id="setupModal">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>⚙️ Organizer Setup</h2>
+        <button class="icon-btn" id="closeSetupBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="field">
+        <label for="secretInput">Secret Goosechase word (shown on a win)</label>
+        <input type="text" id="secretInput" maxlength="28" placeholder="SLEIGHBELLS" autocomplete="off">
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="goalInput">Goal score</label>
+          <input type="number" id="goalInput" min="5" max="200" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="timeInput">Seconds</label>
+          <input type="number" id="timeInput" min="10" max="120" inputmode="numeric">
+        </div>
+      </div>
+      <div class="field">
+        <label for="levelInput">Difficulty</label>
+        <select id="levelInput">
+          <option value="easy">Easy — slow presents, little coal (kids)</option>
+          <option value="medium">Medium — family friendly</option>
+          <option value="hard">Hard — fast and lots of coal</option>
+        </select>
+      </div>
+      <p class="hint-text" id="goalAdvice"></p>
+      <div class="field">
+        <label for="pinSetInput">Organizer PIN</label>
+        <input type="text" id="pinSetInput" inputmode="numeric" maxlength="8" placeholder="1225" autocomplete="off">
+      </div>
+
+      <hr class="sep">
+      <h3>Save &amp; share</h3>
+      <button class="btn btn-success" id="applyBtn">✅ Save &amp; play on this device</button>
+      <button class="btn btn-primary" id="linkBtn">🔗 Make Goosechase link</button>
+      <textarea class="url-box hidden" id="urlBox" readonly></textarea>
+      <button class="btn btn-secondary hidden" id="copyLinkBtn">📋 Copy link</button>
+      <button class="btn btn-secondary" id="downloadBtn">⬇️ Download app with these settings built in</button>
+      <p class="hint-text">The <b>link</b> works once this page is hosted online — paste it into a Goosechase mission. The <b>download</b> saves a copy of the app that starts with your settings.</p>
+      <p class="ok-text hidden" id="setupMsg"></p>
+      <hr class="sep">
+      <button class="btn btn-danger btn-small" id="resetBtn">↺ Reset win on this device</button>
+    </div>
+  </div>
+
+  <script>
+  /*BAKED*/const BAKED = null;/*END*/
+  const PRISTINE_SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+  /* ---------- Config ---------- */
+  const DEFAULT_CONFIG = { s: 'SLEIGHBELLS', g: 25, t: 30, l: 'medium', k: '1225' };
+  const LEVELS = {
+    easy:   { spawn: 0.85, speed: [95, 150],  coal: 0.12, star: 0.12, ramp: 0.35, advice: 'A good goal for Easy: about 20 in 30 seconds.' },
+    medium: { spawn: 0.62, speed: [130, 210], coal: 0.2,  star: 0.1,  ramp: 0.5,  advice: 'A good goal for Medium: about 25 in 30 seconds.' },
+    hard:   { spawn: 0.45, speed: [170, 280], coal: 0.3,  star: 0.09, ramp: 0.7,  advice: 'A good goal for Hard: about 30 in 30 seconds.' }
+  };
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const clampInt = (v, lo, hi, d) => { const n = parseInt(v, 10); return isNaN(n) ? d : Math.max(lo, Math.min(hi, n)); };
+  function sanitize(c) {
+    if (!c || typeof c !== 'object') return null;
+    return {
+      s: (String(c.s || DEFAULT_CONFIG.s).toUpperCase().trim().slice(0, 28)) || DEFAULT_CONFIG.s,
+      g: clampInt(c.g, 5, 200, DEFAULT_CONFIG.g),
+      t: clampInt(c.t, 10, 120, DEFAULT_CONFIG.t),
+      l: LEVELS[c.l] ? c.l : 'medium',
+      k: String(c.k || '1225').replace(/\D/g, '').slice(0, 8) || '1225'
+    };
+  }
+  function encodeConfig(cfg) {
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify(cfg)))).replace(/=+$/, '');
+    return b.split('').reverse().join('').replace(/\+/g, '-').replace(/\//g, '_');
+  }
+  function decodeConfig(str) {
+    try {
+      let b = str.replace(/-/g, '+').replace(/_/g, '/').split('').reverse().join('');
+      while (b.length % 4) b += '=';
+      return sanitize(JSON.parse(decodeURIComponent(escape(atob(b)))));
+    } catch (e) { return null; }
+  }
+  const configFromHash = () => { const m = (location.hash || '').match(/[#&]g=([^&]+)/); return m ? decodeConfig(m[1]) : null; };
+  const loadConfig = () => configFromHash() || decodeConfig(store.get('ssc-config') || '') || sanitize(BAKED) || { ...DEFAULT_CONFIG };
+
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove(); return ok;
+    }
+  }
+
+  let config = loadConfig();
+  const winKey = () => 'ssc-won-' + encodeConfig(config).slice(0, 40);
+
+  /* ---------- Canvas ---------- */
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  let W = 360, H = 480, DPR = 1;
+  function resize() {
+    const w = $('gameWrap').clientWidth || 360;
+    const vh = window.innerHeight || 700;
+    const h = Math.max(340, Math.min(560, Math.round(vh * 0.58)));
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = w; H = h;
+    canvas.style.height = h + 'px';
+    canvas.width = Math.round(w * DPR); canvas.height = Math.round(h * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    sleigh.y = H - 52;
+    sleigh.x = Math.max(sleigh.w / 2, Math.min(W - sleigh.w / 2, sleigh.x || W / 2));
+    if (state !== 'playing') draw();
+  }
+
+  /* ---------- Game state ---------- */
+  const sleigh = { x: 180, y: 420, w: 84, h: 40, target: 180, flash: 0 };
+  let items = [], pops = [], stars = [];
+  let score = 0, timeLeft = 30, elapsed = 0, spawnTimer = 0, state = 'ready', lastTs = 0, shake = 0;
+
+  for (let i = 0; i < 40; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + 0.3, s: Math.random() * 18 + 8 });
+
+  function updateHud() {
+    $('scoreVal').textContent = score;
+    $('goalVal').textContent = config.g;
+    $('timeVal').textContent = Math.ceil(timeLeft);
+    $('timeStat').classList.toggle('low', timeLeft <= 5 && state === 'playing');
+    $('scoreStat').classList.toggle('good', score >= config.g);
+    $('progressBar').style.width = Math.min(100, Math.max(0, score / config.g * 100)) + '%';
+  }
+
+  function showOverlay(title, text, btnLabel, legend) {
+    $('ovTitle').textContent = title;
+    $('ovText').innerHTML = text;
+    $('startBtn').textContent = btnLabel;
+    $('legend').classList.toggle('hidden', !legend);
+    $('overlay').classList.remove('hidden');
+  }
+
+  function readyScreen() {
+    state = 'ready'; score = 0; timeLeft = config.t; items = []; pops = [];
+    $('tagline').textContent = `Catch ${config.g} points in ${config.t} seconds`;
+    showOverlay('Ready, Santa?', `Catch <b>${config.g} points</b> in <b>${config.t} seconds</b> to unlock the secret word.`, '▶ Start', true);
+    updateHud(); draw();
+  }
+
+  function startGame() {
+    score = 0; timeLeft = config.t; elapsed = 0; spawnTimer = 0.3; items = []; pops = []; shake = 0;
+    sleigh.x = sleigh.target = W / 2;
+    state = 'playing';
+    $('overlay').classList.add('hidden');
+    updateHud();
+    lastTs = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame() {
+    state = 'over';
+    updateHud();
+    if (score >= config.g) {
+      store.set(winKey(), '1');
+      showOverlay('🎉 Sleigh is full!', `You caught <b>${score} points</b>! Your secret word is below.`, '↻ Play again', false);
+      showVictory(true);
+    } else {
+      const short = config.g - score;
+      showOverlay("⏰ Time's up!", `You got <b>${score}</b> — just <b>${short}</b> more to go. Avoid the coal and grab the gold stars!`, '↻ Try again', true);
+    }
+  }
+
+  function showVictory(scroll) {
+    $('secretOutput').textContent = config.s;
+    $('victoryCard').classList.remove('hidden');
+    if (scroll) { try { $('victoryCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+  }
+
+  function spawn() {
+    const L = LEVELS[config.l];
+    const r = Math.random();
+    const type = r < L.coal ? 'coal' : r < L.coal + L.star ? 'star' : 'gift';
+    const ramp = 1 + (elapsed / config.t) * L.ramp;
+    const [lo, hi] = L.speed;
+    const size = type === 'star' ? 30 : 34;
+    items.push({
+      type, size,
+      x: size / 2 + Math.random() * (W - size),
+      y: -size,
+      vy: (lo + Math.random() * (hi - lo)) * ramp * (type === 'star' ? 1.2 : 1),
+      rot: (Math.random() - 0.5) * 0.6, spin: (Math.random() - 0.5) * 2,
+      glyph: type === 'coal' ? '🪨' : type === 'star' ? '⭐' : ['🎁', '🎁', '🎁', '🧸', '🍪', '🍭'][Math.floor(Math.random() * 6)]
+    });
+  }
+
+  function loop(ts) {
+    if (state !== 'playing') return;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
+    lastTs = ts;
+    update(dt); draw();
+    if (state === 'playing') requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    const L = LEVELS[config.l];
+    elapsed += dt; timeLeft = Math.max(0, config.t - elapsed);
+
+    // spawn
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawn();
+      const ramp = 1 + (elapsed / config.t) * L.ramp;
+      spawnTimer = L.spawn / ramp * (0.7 + Math.random() * 0.6);
+    }
+
+    // sleigh movement (eases toward finger / keys)
+    if (keys.left) sleigh.target -= 420 * dt;
+    if (keys.right) sleigh.target += 420 * dt;
+    sleigh.target = Math.max(sleigh.w / 2, Math.min(W - sleigh.w / 2, sleigh.target));
+    sleigh.x += (sleigh.target - sleigh.x) * Math.min(1, dt * 16);
+    if (sleigh.flash > 0) sleigh.flash -= dt;
+    if (shake > 0) shake -= dt;
+
+    // items
+    const top = sleigh.y - sleigh.h / 2 - 6, bottom = sleigh.y + sleigh.h / 2;
+    const left = sleigh.x - sleigh.w / 2, right = sleigh.x + sleigh.w / 2;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy * dt; it.rot += it.spin * dt;
+      const half = it.size * 0.38;
+      if (it.y + half >= top && it.y - half <= bottom && it.x + half >= left && it.x - half <= right) {
+        let pts = 1, color = '#fde68a';
+        if (it.type === 'star') { pts = 3; color = '#fbbf24'; }
+        if (it.type === 'coal') { pts = -2; color = '#fca5a5'; sleigh.flash = 0.35; shake = 0.25; buzz(); }
+        score = Math.max(0, score + pts);
+        pops.push({ x: it.x, y: top - 6, text: (pts > 0 ? '+' : '') + pts, color, life: 0.8 });
+        items.splice(i, 1);
+        updateHud();
+        continue;
+      }
+      if (it.y - it.size > H) items.splice(i, 1);
+    }
+    for (let i = pops.length - 1; i >= 0; i--) { pops[i].life -= dt; pops[i].y -= 50 * dt; if (pops[i].life <= 0) pops.splice(i, 1); }
+
+    $('timeVal').textContent = Math.ceil(timeLeft);
+    $('timeStat').classList.toggle('low', timeLeft <= 5);
+    if (timeLeft <= 0) endGame();
+  }
+
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
+
+  function draw() {
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * 8, 0);
+
+    // background stars & snow
+    const t = performance.now() / 1000;
+    for (const s of stars) {
+      const y = (s.y * H + t * s.s) % H;
+      ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(s.x * W, y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // moon
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
+    ctx.beginPath(); ctx.arc(W - 46, 46, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f1d3d';
+    ctx.beginPath(); ctx.arc(W - 36, 40, 20, 0, Math.PI * 2); ctx.fill();
+    // snowy ground
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(0, H - 16);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H - 16 - Math.sin(x / 40) * 5);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // items
+    for (const it of items) {
+      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot);
+      if (it.type === 'star') { ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 14; }
+      ctx.font = `${it.size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.fillText(it.glyph, 0, 0);
+      ctx.restore();
+    }
+    // sleigh
+    ctx.save();
+    ctx.translate(sleigh.x, sleigh.y);
+    if (sleigh.flash > 0) { ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 22; }
+    ctx.font = `52px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.fillText('🛷', 0, 6);
+    ctx.font = `34px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.fillText('🎅', -6, -16);
+    ctx.restore();
+    // score pops
+    ctx.font = 'bold 22px -apple-system, "Segoe UI", Roboto, sans-serif';
+    for (const p of pops) {
+      ctx.globalAlpha = Math.max(0, p.life / 0.8);
+      ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* ---------- Controls ---------- */
+  const keys = { left: false, right: false };
+  function pointerX(e) { const r = canvas.getBoundingClientRect(); return (e.clientX - r.left) * (W / r.width); }
+  canvas.addEventListener('pointerdown', e => { if (state === 'playing') { sleigh.target = pointerX(e); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
+  canvas.addEventListener('pointermove', e => { if (state === 'playing' && (e.pointerType === 'mouse' || e.buttons || e.pressure > 0)) sleigh.target = pointerX(e); });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (!$('pinModal').classList.contains('hidden') || !$('setupModal').classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a') { keys.left = true; e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'd') { keys.right = true; e.preventDefault(); }
+    if ((e.key === ' ' || e.key === 'Enter') && state !== 'playing') { e.preventDefault(); startGame(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+  });
+  $('startBtn').addEventListener('click', startGame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') lastTs = performance.now(); });
+  window.addEventListener('resize', resize);
+
+  $('copySecretBtn').addEventListener('click', async () => {
+    const ok = await copyText(config.s);
+    $('copySecretBtn').textContent = ok ? '✅ Copied! Paste it in Goosechase' : 'Press and hold the word to copy it';
+    setTimeout(() => { $('copySecretBtn').textContent = '📋 Copy Secret Word'; }, 2500);
+  });
+
+  /* ---------- Organizer ---------- */
+  function openPin() {
+    if (state === 'playing') return;
+    $('pinInput').value = ''; $('pinError').classList.add('hidden');
+    $('pinModal').classList.remove('hidden');
+    setTimeout(() => { try { $('pinInput').focus(); } catch (e) {} }, 50);
+  }
+  function submitPin() {
+    if ($('pinInput').value.trim() === config.k) { $('pinModal').classList.add('hidden'); openSetup(); }
+    else { $('pinError').classList.remove('hidden'); }
+  }
+  $('openSettingsBtn').addEventListener('click', openPin);
+  $('closePinBtn').addEventListener('click', () => $('pinModal').classList.add('hidden'));
+  $('submitPinBtn').addEventListener('click', submitPin);
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+
+  const flash = (msg, bad) => { const m = $('setupMsg'); m.textContent = msg; m.className = bad ? 'error-text' : 'ok-text'; };
+  const advice = () => { $('goalAdvice').textContent = LEVELS[$('levelInput').value].advice + ' Test it yourself first!'; };
+  function openSetup() {
+    $('secretInput').value = config.s; $('goalInput').value = config.g; $('timeInput').value = config.t;
+    $('levelInput').value = config.l; $('pinSetInput').value = config.k;
+    $('urlBox').classList.add('hidden'); $('copyLinkBtn').classList.add('hidden'); $('setupMsg').classList.add('hidden');
+    advice();
+    $('setupModal').classList.remove('hidden');
+  }
+  $('levelInput').addEventListener('change', advice);
+  const draftConfig = () => sanitize({ s: $('secretInput').value, g: $('goalInput').value, t: $('timeInput').value, l: $('levelInput').value, k: $('pinSetInput').value });
+  $('closeSetupBtn').addEventListener('click', () => $('setupModal').classList.add('hidden'));
+
+  function applyConfig(cfg) {
+    config = cfg;
+    $('victoryCard').classList.toggle('hidden', store.get(winKey()) !== '1');
+    $('secretOutput').textContent = config.s;
+    readyScreen();
+  }
+  $('applyBtn').addEventListener('click', () => {
+    const cfg = draftConfig();
+    store.set('ssc-config', encodeConfig(cfg));
+    if (configFromHash()) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    applyConfig(cfg);
+    flash('Saved! This device is now playing your game.');
+  });
+  $('linkBtn').addEventListener('click', () => {
+    const cfg = draftConfig();
+    const base = location.href.split('#')[0];
+    $('urlBox').value = base + '#g=' + encodeConfig(cfg);
+    $('urlBox').classList.remove('hidden'); $('copyLinkBtn').classList.remove('hidden');
+    if (/^(about|blob|data|file):/i.test(base)) flash('Heads up: this page is not online yet, so this link only works on this computer. Host the app first, then make links there.', true);
+    else flash('Link ready — paste it into your Goosechase mission.');
+  });
+  $('copyLinkBtn').addEventListener('click', async () => {
+    const ok = await copyText($('urlBox').value);
+    if (!ok) $('urlBox').select();
+    flash(ok ? 'Link copied!' : 'Select the link above and copy it.', !ok);
+  });
+  $('downloadBtn').addEventListener('click', () => {
+    const json = JSON.stringify(draftConfig()).replace(/</g, '\\u003c');
+    const html = PRISTINE_SOURCE.replace(/\/\*BAKED\*\/[\s\S]*?\/\*END\*\//, () => '/*BAKED*/const BAKED = ' + json + ';/*END*/');
+    try {
+      const blob = new Blob([html], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'santas-sleigh-catch.html';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      flash('Downloaded! That copy starts with your settings.');
+    } catch (e) { flash('This browser blocked the download. Try opening the app directly in Chrome or Safari.', true); }
+  });
+  $('resetBtn').addEventListener('click', () => { store.del(winKey()); applyConfig(config); flash('Win cleared on this device.'); });
+  window.addEventListener('hashchange', () => { const c = configFromHash(); if (c) applyConfig(c); });
+
+  /* ---------- Boot ---------- */
+  resize();
+  applyConfig(config);
+  </script>
+</body>
+</html>
